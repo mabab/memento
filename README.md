@@ -17,7 +17,7 @@ A free, open source alternative to Shottr, CleanShot X and Loom for everyday use
 - **Hide sensitive data**: finds and covers emails, card numbers, IP addresses, phone numbers and API keys
 - **OCR**: copy text from any part of the screen, in English and Ukrainian
 - **QR code and barcode reader**
-- **Screen recorder with a webcam bubble**, microphone and system sound, saved as MP4
+- **Screen recorder with a webcam bubble**: the whole screen, an area or one window, with microphone and system sound, saved as MP4
 - **Pin screenshots** on top of all windows, beautify them on a gradient background, combine several into one
 
 Named after the film where the hero keeps his memory in Polaroids.
@@ -73,6 +73,7 @@ Arrows, boxes with a comment on their corner (type right after drawing a box, do
 |---|---|
 | ⌥⇧⌘0 | Record the screen |
 | ⌥⇧⌘2 | Record an area |
+| ⌥⇧⌘6 | Record a window |
 
 Your camera floats in a round bubble that is recorded with the screen, together with your voice and, if you like, the system sound. The room behind you can be blurred or replaced with a gradient or your own picture; it is all done on your Mac, nothing is uploaded. The video is saved as MP4 in `Movies/Memento`; drag its thumbnail straight into Slack or Telegram.
 

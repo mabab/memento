@@ -29,11 +29,27 @@ extension Recorder {
         // Memento's own windows stay out of the video, except the camera bubble.
         let me = ProcessInfo.processInfo.processIdentifier
         let bubbleID = camera.map { CGWindowID($0.panel.windowNumber) }
-        let filter = SCContentFilter(
-            display: display,
-            excludingApplications: content.applications.filter { $0.processID == me },
-            exceptingWindows: content.windows.filter { $0.windowID == bubbleID }
-        )
+        let filter: SCContentFilter
+        if let window {
+            // The app's own menus, sheets and popovers are in the video; other apps' windows are not, even on top.
+            guard
+                content.windows.contains(where: { $0.windowID == window.id }),
+                let app = content.applications.first(where: { $0.processID == window.processID })
+            else {
+                throw RecorderError(errorDescription: tr("The window is no longer open"))
+            }
+            filter = SCContentFilter(
+                display: display,
+                including: [app] + content.applications.filter { $0.processID == me },
+                exceptingWindows: content.windows.filter { $0.owningApplication?.processID == me && $0.windowID != bubbleID }
+            )
+        } else {
+            filter = SCContentFilter(
+                display: display,
+                excludingApplications: content.applications.filter { $0.processID == me },
+                exceptingWindows: content.windows.filter { $0.windowID == bubbleID }
+            )
+        }
 
         let config = SCStreamConfiguration()
         var points = screen.frame.size

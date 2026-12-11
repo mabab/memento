@@ -34,6 +34,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             HotKeys.register(id: 8, keyCode: kVK_ANSI_9, modifiers: cmdKey | shiftKey | optionKey, action: captureScrollingSideways) ? nil : "⌥⇧⌘9",
             HotKeys.register(id: 9, keyCode: kVK_ANSI_0, modifiers: cmdKey | shiftKey | optionKey, action: recordScreen) ? nil : "⌥⇧⌘0",
             HotKeys.register(id: 10, keyCode: kVK_ANSI_2, modifiers: cmdKey | shiftKey | optionKey, action: recordArea) ? nil : "⌥⇧⌘2",
+            HotKeys.register(id: 11, keyCode: kVK_ANSI_6, modifiers: cmdKey | shiftKey | optionKey, action: recordWindow) ? nil : "⌥⇧⌘6",
         ].compactMap { $0 }
         if !taken.isEmpty {
             Toast.show(tr("Shortcut taken by another app: %@", taken.joined(separator: ", ")), symbol: "keyboard")
@@ -83,6 +84,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         for (title, icon, action, key) in [
             ("Record Screen", "record.circle", #selector(recordScreen), "0"),
             ("Record Area", "rectangle.dashed.badge.record", #selector(recordArea), "2"),
+            ("Record Window", "macwindow", #selector(recordWindow), "6"),
         ] {
             let record = entry(title, icon, action, key)
             record.keyEquivalentModifierMask = [.command, .shift, .option]
@@ -264,11 +266,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     @objc private func recordScreen() {
-        Recorder.toggle(area: false)
+        Recorder.toggle(.screen)
     }
 
     @objc private func recordArea() {
-        Recorder.toggle(area: true)
+        Recorder.toggle(.area)
+    }
+
+    @objc private func recordWindow() {
+        Recorder.toggle(.window)
     }
 
     @objc private func stopRecording() {

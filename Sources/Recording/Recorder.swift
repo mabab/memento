@@ -2,11 +2,16 @@ import AppKit
 import AVFoundation
 import ScreenCaptureKit
 
-/// Records the screen or an area to an MP4, with the camera bubble, the microphone and the system sound.
+/// Records the screen, an area or one app's window to an MP4, with the camera bubble, the microphone and the
+/// system sound.
 final class Recorder: NSObject, SCStreamDelegate, SCStreamOutput, SCRecordingOutputDelegate {
     static var current: Recorder?
     /// Tells the menu bar icon and menu to follow the recording.
     static var onChange: (() -> Void)?
+
+    enum Target {
+        case screen, area, window
+    }
 
     enum Phase {
         case setup, countdown, recording, finishing
@@ -15,6 +20,8 @@ final class Recorder: NSObject, SCStreamDelegate, SCStreamOutput, SCRecordingOut
     var phase = Phase.setup
     let screen: NSScreen
     let area: NSRect?
+    /// When recording a window: only its app's windows and the camera bubble are in the video.
+    let window: PickedWindow?
     let displayID: CGDirectDisplayID
     let url: URL
     var camera: CameraBubble?
@@ -40,28 +47,41 @@ final class Recorder: NSObject, SCStreamDelegate, SCStreamOutput, SCRecordingOut
         current?.phase == .recording
     }
 
-    static func toggle(area: Bool) {
+    static func toggle(_ target: Target) {
         if let current {
             current.stopOrCancel()
             return
         }
-        guard area else {
+        let previous = NSWorkspace.shared.frontmostApplication
+        switch target {
+        case .screen:
             let mouse = NSEvent.mouseLocation
             let screen = NSScreen.screens.first { $0.frame.contains(mouse) } ?? NSScreen.main ?? NSScreen.screens[0]
             begin(area: nil, screen: screen)
-            return
+        case .area:
+            Selection.pick(hint: tr("Drag over the area to record  ·  Esc cancels"), { rect, screen in
+                previous?.activate()
+                begin(area: rect, screen: screen)
+            }, cancelled: {
+                previous?.activate()
+            })
+        case .window:
+            WindowPicker.pick(hint: tr("Click the window to record  ·  Esc cancels"), { picked in
+                NSRunningApplication(processIdentifier: picked.processID)?.activate()
+                // The part of the window on the screen that holds most of it.
+                let screen = NSScreen.screens.max {
+                    $0.frame.intersection(picked.frame).area < $1.frame.intersection(picked.frame).area
+                } ?? NSScreen.screens[0]
+                let visible = picked.frame.intersection(screen.frame).integral
+                begin(area: visible, screen: screen, window: picked)
+            }, cancelled: {
+                previous?.activate()
+            })
         }
-        let previous = NSWorkspace.shared.frontmostApplication
-        Selection.pick(hint: tr("Drag over the area to record  ·  Esc cancels"), { rect, screen in
-            previous?.activate()
-            begin(area: rect, screen: screen)
-        }, cancelled: {
-            previous?.activate()
-        })
     }
 
-    private static func begin(area: NSRect?, screen: NSScreen) {
-        guard let recorder = Recorder(area: area, screen: screen) else {
+    private static func begin(area: NSRect?, screen: NSScreen, window: PickedWindow? = nil) {
+        guard let recorder = Recorder(area: area, screen: screen, window: window) else {
             Toast.show("Could not start recording", symbol: "exclamationmark.triangle")
             return
         }
@@ -70,12 +90,13 @@ final class Recorder: NSObject, SCStreamDelegate, SCStreamOutput, SCRecordingOut
         onChange?()
     }
 
-    private init?(area: NSRect?, screen: NSScreen) {
+    private init?(area: NSRect?, screen: NSScreen, window: PickedWindow?) {
         let number = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber
         guard let id = number?.uint32Value else { return nil }
         displayID = id
         self.screen = screen
         self.area = area
+        self.window = window
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.dateFormat = "yyyy-MM-dd 'at' HH.mm.ss"
@@ -95,4 +116,14 @@ final class Recorder: NSObject, SCStreamDelegate, SCStreamOutput, SCRecordingOut
         }
         buildControls()
     }
+}
+
+extension NSRect {
+    var area: CGFloat {
+        isNull ? 0 : width * height
+    }
+}
+
+struct RecorderError: LocalizedError {
+    let errorDescription: String?
 }
