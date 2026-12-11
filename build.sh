@@ -21,8 +21,8 @@ rm -rf build/AppIcon.iconset
 swift Tools/make-icon.swift build/AppIcon.iconset
 iconutil -c icns build/AppIcon.iconset -o "$APP/Contents/Resources/AppIcon.icns"
 
-swiftc -O -swift-version 5 -target arm64-apple-macos26 \
-  Sources/main.swift -o "$APP/Contents/MacOS/Memento"
+find Sources -name '*.swift' -print0 | xargs -0 swiftc -O -wmo -swift-version 5 -target arm64-apple-macos26 \
+  -o "$APP/Contents/MacOS/Memento"
 
 if $RELEASE; then
   # Ad-hoc: a personal certificate would put its owner's name into a public download.

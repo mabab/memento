@@ -1,7 +1,8 @@
 schema: spec-driven
 
 context: |
-  Memento is a single-file AppKit app (Sources/main.swift) for macOS 26 on Apple Silicon with no third-party dependencies.
+  Memento is an AppKit app for macOS 26 on Apple Silicon with no third-party dependencies, built by build.sh with swiftc as one module.
+  Sources are split into folders by feature (App, Capture, Editor, Recording, History, Recognition, Share, Common); a big class is split into extensions by concern (Canvas+Mouse.swift and the like).
   Code, comments and commit messages are in English; every interface string also needs a Ukrainian translation in Localization.
   Captures, history and recordings stay on the user's Mac; nothing is uploaded.
 

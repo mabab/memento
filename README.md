@@ -74,7 +74,7 @@ Arrows, boxes with a comment on their corner (type right after drawing a box, do
 | ⌥⇧⌘0 | Record the screen |
 | ⌥⇧⌘2 | Record an area |
 
-Your camera floats in a round bubble that is recorded with the screen, together with your voice and, if you like, the system sound. The video is saved as MP4 in `Movies/Memento`; drag its thumbnail straight into Slack or Telegram.
+Your camera floats in a round bubble that is recorded with the screen, together with your voice and, if you like, the system sound. The room behind you can be blurred or replaced with a gradient or your own picture; it is all done on your Mac, nothing is uploaded. The video is saved as MP4 in `Movies/Memento`; drag its thumbnail straight into Slack or Telegram.
 
 ## Build from source
 
@@ -85,7 +85,20 @@ Needs the Xcode command line tools with Swift 6.
 ./build.sh --release  # build and pack build/Memento-<version>.dmg, signed ad-hoc (needs uv for dmgbuild)
 ```
 
-Written in Swift with AppKit, ScreenCaptureKit, Vision and AVFoundation; no dependencies. The whole app is one file, `Sources/main.swift`. The pictures in `docs/` show mabab, a made-up smart home service connected to Home Assistant; every name, address, token and phone number on it is fake.
+Written in Swift with AppKit, ScreenCaptureKit, Vision, Core Image and AVFoundation; no dependencies. The sources are one Swift module, split into folders by what the app does:
+
+| Folder | What is in it |
+|---|---|
+| `Sources/App` | The entry point, the menu bar app and its menus, global hotkeys |
+| `Sources/Capture` | Area, window and screen capture; picking an area; scrolling capture and the stitcher |
+| `Sources/Editor` | The editor window and toolbar, the canvas (split by drawing, geometry, mouse, keys, text and output), marks and the background panel |
+| `Sources/Recording` | Screen recording, its control panel, the camera bubble, camera and microphone choice, background blur and replacement |
+| `Sources/History` | Recent captures and the thumbnails left in the corner after a capture |
+| `Sources/Recognition` | Text recognition, QR codes and hiding private text |
+| `Sources/Share` | Pinned pictures and the Share menu |
+| `Sources/Common` | Translations, clipboard, files, toasts and small AppKit helpers |
+
+The pictures in `docs/` show mabab, a made-up smart home service connected to Home Assistant; every name, address, token and phone number on it is fake.
 
 ## License
 
