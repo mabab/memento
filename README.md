@@ -61,7 +61,7 @@ Every capture is copied to the clipboard and shows a thumbnail in the corner: cl
 
 ![The editor](docs/editor.png)
 
-Arrows, boxes, text in three styles, highlighter that snaps to a line of text, numbered steps, spotlight, blur, crop, a pixel ruler and a colour picker. Everything stays editable: select, move, resize, recolour, undo. One click hides emails, card numbers, IP addresses, phone numbers and API keys found in the picture. Put the screenshot on a gradient background with padding and rounded corners for slides, or add another screenshot below or to the right.
+Arrows, boxes with a comment on their corner (type right after drawing a box, double-click to edit), text in three styles, highlighter that snaps to a line of text, numbered steps, spotlight, blur, crop, a pixel ruler and a colour picker. Everything stays editable: select, move, resize, recolour, undo. One click hides emails, card numbers, IP addresses, phone numbers and API keys found in the picture. Put the screenshot on a gradient background with padding and rounded corners for slides, or add another screenshot below or to the right.
 
 ![An annotated screenshot on a background](docs/annotate.png)
 
@@ -85,7 +85,7 @@ Needs the Xcode command line tools with Swift 6.
 ./build.sh --release  # build and pack build/Memento-<version>.dmg, signed ad-hoc (needs uv for dmgbuild)
 ```
 
-Written in Swift with AppKit, ScreenCaptureKit, Vision and AVFoundation; no dependencies. The whole app is one file, `Sources/main.swift`. The pictures in `docs/` show a made-up page; every name, card number and key on it is fake.
+Written in Swift with AppKit, ScreenCaptureKit, Vision and AVFoundation; no dependencies. The whole app is one file, `Sources/main.swift`. The pictures in `docs/` show mabab, a made-up smart home service connected to Home Assistant; every name, address, token and phone number on it is fake.
 
 ## License
 
