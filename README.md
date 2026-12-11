@@ -1,12 +1,30 @@
-# Memento
+# Memento: free screenshot and screen recording app for macOS
+
+![Memento: screenshot, annotation and screen recording app for macOS](docs/hero.png)
+
+[![Download for macOS](https://img.shields.io/github/v/release/mabab/memento?label=Download%20for%20macOS&color=7F5AF0)](https://github.com/mabab/memento/releases/latest)
+![macOS 26+](https://img.shields.io/badge/macOS-26%2B-black)
+![Apple Silicon](https://img.shields.io/badge/Apple%20Silicon-arm64-black)
+[![License: MIT](https://img.shields.io/badge/License-MIT-green)](LICENSE)
 
 A small, fast, native screenshot and screen recording app for macOS that lives in the menu bar. No accounts, no subscriptions, no nags. The interface speaks English and Ukrainian.
+
+A free, open source alternative to Shottr, CleanShot X and Loom for everyday use:
+
+- **Screenshots**: area, window, full screen and a timer
+- **Scrolling screenshots**: scrolls a long page by itself, down or sideways, and stitches one tall image
+- **Annotate screenshots**: arrows, boxes, text, highlighter, numbered steps, spotlight, blur, crop
+- **Hide sensitive data**: finds and covers emails, card numbers, IP addresses, phone numbers and API keys
+- **OCR**: copy text from any part of the screen, in English and Ukrainian
+- **QR code and barcode reader**
+- **Screen recorder with a webcam bubble**, microphone and system sound, saved as MP4
+- **Pin screenshots** on top of all windows, beautify them on a gradient background, combine several into one
 
 Named after the film where the hero keeps his memory in Polaroids.
 
 ## Download
 
-Get `Memento-<version>.zip` from [Releases](../../releases), unzip it and move `Memento.app` to Applications.
+Get `Memento-<version>.dmg` from [Releases](../../releases), open it and drag Memento into Applications. Then start it from Applications, Launchpad or Spotlight: it lives in the menu bar, not in the Dock.
 
 Requires a Mac with Apple Silicon and macOS 26 or later.
 
@@ -20,6 +38,8 @@ Or, in Terminal: `xattr -dr com.apple.quarantine /Applications/Memento.app`
 On first use macOS asks for the permissions a feature needs: **Screen Recording** for scrolling capture and video, **Accessibility** for automatic scrolling, **Camera** and **Microphone** for recording yourself.
 
 ## What it does
+
+![The menu bar menu and the thumbnail after a capture](docs/menu.png)
 
 **Capture**
 
@@ -39,7 +59,13 @@ Every capture is copied to the clipboard and shows a thumbnail in the corner: cl
 
 **Edit**
 
+![The editor](docs/editor.png)
+
 Arrows, boxes, text in three styles, highlighter that snaps to a line of text, numbered steps, spotlight, blur, crop, a pixel ruler and a colour picker. Everything stays editable: select, move, resize, recolour, undo. One click hides emails, card numbers, IP addresses, phone numbers and API keys found in the picture. Put the screenshot on a gradient background with padding and rounded corners for slides, or add another screenshot below or to the right.
+
+![An annotated screenshot on a background](docs/annotate.png)
+
+![Sensitive data hidden with one click](docs/redact.png)
 
 **Record**
 
@@ -56,11 +82,15 @@ Needs the Xcode command line tools with Swift 6.
 
 ```sh
 ./build.sh            # build and install into ~/Applications, signed with your own certificate
-./build.sh --release  # build and pack build/Memento-<version>.zip, signed ad-hoc
+./build.sh --release  # build and pack build/Memento-<version>.dmg, signed ad-hoc (needs uv for dmgbuild)
 ```
 
-The whole app is one file, `Sources/main.swift`.
+Written in Swift with AppKit, ScreenCaptureKit, Vision and AVFoundation; no dependencies. The whole app is one file, `Sources/main.swift`. The pictures in `docs/` show a made-up page; every name, card number and key on it is fake.
+
+## License
+
+[MIT](LICENSE)
 
 ---
 
-**Українською.** Memento — швидка нативна програма для скріншотів і запису екрана на macOS: область, вікно, екран, довгий знімок із автопрокручуванням, розпізнавання тексту й QR, редактор з позначками, приховування чутливих даних, фон для слайдів, запис екрана з камерою. Інтерфейс англійською та українською, мова перемикається в меню. Завантаження — у [Releases](../../releases); при першому запуску відкрийте **Системні параметри → Приватність і безпека → Усе одно відкрити**.
+**Українською.** Memento — безкоштовна швидка нативна програма для скріншотів і запису екрана на macOS: область, вікно, екран, довгий знімок із автопрокручуванням, розпізнавання тексту й QR, редактор з позначками, приховування чутливих даних, фон для слайдів, запис екрана з камерою. Інтерфейс англійською та українською, мова перемикається в меню. Завантаження — `.dmg` у [Releases](../../releases): відкрийте його й перетягніть Memento в Applications; при першому запуску відкрийте **Системні параметри → Приватність і безпека → Усе одно відкрити**.

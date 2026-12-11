@@ -1,7 +1,8 @@
 #!/bin/bash
 # Builds Memento.app.
 #   ./build.sh            build, sign with your first codesigning identity, install into ~/Applications
-#   ./build.sh --release  build, sign ad-hoc, pack build/Memento-<version>.zip for a GitHub release
+#   ./build.sh --release  build, sign ad-hoc, pack build/Memento-<version>.dmg for a GitHub release
+#                         (needs uv: brew install uv)
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -27,10 +28,14 @@ if $RELEASE; then
   # Ad-hoc: a personal certificate would put its owner's name into a public download.
   codesign --force --sign - "$APP"
   VERSION=$(/usr/libexec/PlistBuddy -c "Print CFBundleShortVersionString" Info.plist)
-  ZIP="build/Memento-$VERSION.zip"
-  rm -f "$ZIP"
-  ditto -c -k --keepParent "$APP" "$ZIP"
-  echo "Packed $ZIP"
+  DMG="build/Memento-$VERSION.dmg"
+  rm -f "$DMG"
+  if ! command -v uvx >/dev/null; then
+    echo "uvx not found: install uv (brew install uv) to build the disk image" >&2
+    exit 1
+  fi
+  uvx dmgbuild@2.0.0 -s Tools/dmg/settings.py -D app="$APP" Memento "$DMG"
+  echo "Packed $DMG"
   exit 0
 fi
 

@@ -172,6 +172,7 @@ enum Localization {
         "Could not capture this area": "Не вдалося зняти цю область",
         "Could not follow this page: try scrolling by hand": "Сторінка не піддається: спробуйте прокручувати вручну",
         "Shortcut taken by another app: %@": "Цю комбінацію клавіш уже зайняла інша програма: %@",
+        "Memento lives in the menu bar. ⇧⌘2 captures an area": "Memento живе в рядку меню. ⇧⌘2 знімає область",
         "This capture is gone": "Цього знімка вже немає",
         "History cleared": "Історію очищено",
         "Could not change Launch at Login": "Не вдалося змінити запуск під час входу",
@@ -4932,6 +4933,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if !taken.isEmpty {
             Toast.show(tr("Shortcut taken by another app: %@", taken.joined(separator: ", ")), symbol: "keyboard")
         }
+        if !UserDefaults.standard.bool(forKey: "welcomed") {
+            UserDefaults.standard.set(true, forKey: "welcomed")
+            Toast.show(tr("Memento lives in the menu bar. ⇧⌘2 captures an area"), symbol: "menubar.arrow.up.rectangle")
+        }
+    }
+
+    /// Opening the app again from Applications, Launchpad or Spotlight shows its menu.
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        if !flag {
+            statusItem?.button?.performClick(nil)
+        }
+        return false
     }
 
     /// Built again when the language changes.
