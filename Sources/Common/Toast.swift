@@ -4,7 +4,7 @@ enum Toast {
     private static var panel: NSPanel?
     private static var hideWork: DispatchWorkItem?
 
-    static func show(_ text: String, symbol name: String = "checkmark.circle.fill") {
+    static func show(_ text: String, symbol name: String = "checkmark.circle.fill", for seconds: TimeInterval = 1.4) {
         panel?.orderOut(nil)
 
         let icon = NSImageView(image: symbol(name, text, size: 15))
@@ -57,7 +57,7 @@ enum Toast {
             })
         }
         hideWork = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.4, execute: work)
+        DispatchQueue.main.asyncAfter(deadline: .now() + seconds, execute: work)
     }
 
     static func hide() {

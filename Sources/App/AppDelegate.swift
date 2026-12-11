@@ -11,6 +11,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         Storage.clearShareFiles()
+        CloudLinks.start()
         buildMainMenu()
 
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
@@ -102,6 +103,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         recent.submenu = recentMenu
         menu.addItem(recent)
         menu.addItem(entry("Open Screenshots Folder", "folder", #selector(openFolder), ""))
+        menu.addItem(entry("Cloud Links…", "link", #selector(openCloudLinks), ""))
         loginItem = NSMenuItem(title: tr("Launch at Login"), action: #selector(toggleLogin), keyEquivalent: "")
         loginItem.target = self
         loginItem.setSymbol("power")
@@ -344,6 +346,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc private func openFolder() {
         try? FileManager.default.createDirectory(at: Storage.folder, withIntermediateDirectories: true)
         NSWorkspace.shared.open(Storage.folder)
+    }
+
+    @objc private func openCloudLinks() {
+        CloudSettings.show()
     }
 
     @objc private func toggleLogin() {

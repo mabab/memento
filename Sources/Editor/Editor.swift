@@ -12,6 +12,7 @@ extension NSToolbarItem.Identifier {
     static let pin = Self("pin")
     static let save = Self("save")
     static let share = Self("share")
+    static let link = Self("link")
     static let copy = Self("copy")
 }
 
@@ -288,6 +289,11 @@ final class Editor: NSObject, NSToolbarDelegate, NSSharingServicePickerToolbarIt
 
     @objc func save() {
         Storage.saveWithToast(canvas.rendered())
+    }
+
+    @objc func copyLink(_ sender: NSMenuItem) {
+        guard let file = Storage.shareFile(canvas.rendered()) else { return }
+        CloudLinks.copyLink(for: file, kind: CloudLinks.kind(of: sender))
     }
 
     @objc func copyImage() {

@@ -125,11 +125,11 @@ enum History {
     }
 }
 
-/// Where every new screenshot goes: the clipboard, the history and a thumbnail in the corner.
+/// Where every new screenshot goes: the clipboard, the history and straight into the editor.
 enum Captured {
     static func deliver(_ image: NSImage) {
         Clipboard.copy(image)
         let record = History.add(image)
-        QuickAccess.show(image, record: record)
+        Editor(image: image, record: record).show()
     }
 }

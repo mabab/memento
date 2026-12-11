@@ -55,7 +55,7 @@ On first use macOS asks for the permissions a feature needs: **Screen Recording*
 | ⇧⌘1 | Read a QR code or barcode |
 | menu | Capture with a 3, 5 or 10 second timer |
 
-Every capture is copied to the clipboard and shows a thumbnail in the corner: click it to edit, drag it into any app, or copy, save, pin or share it from its buttons. Recent captures stay in the menu and open again with their annotations still editable.
+Every capture is copied to the clipboard and opens straight in the editor, where you can mark it up, copy, save, pin or share it, or copy a link to it in your own Dropbox or Google Drive (see [Cloud links](#cloud-links)); Esc closes it. Recent captures stay in the menu and open again with their annotations still editable.
 
 **Edit**
 
@@ -75,7 +75,14 @@ Arrows, boxes with a comment on their corner (type right after drawing a box, do
 | ⌥⇧⌘2 | Record an area |
 | ⌥⇧⌘6 | Record a window |
 
-Your camera floats in a round bubble that is recorded with the screen, together with your voice and, if you like, the system sound. The room behind you can be blurred or replaced with a gradient or your own picture; it is all done on your Mac, nothing is uploaded. The video is saved as MP4 in `Movies/Memento`; drag its thumbnail straight into Slack or Telegram.
+Your camera floats in a round bubble that is recorded with the screen, together with your voice and, if you like, the system sound. The room behind you can be blurred or replaced with a gradient or your own picture; the camera can wear sunglasses, a mustache, a top hat, a crown or cat ears that follow your head, hide your face with blur or pixels, and take a colour look such as mono, noir, warm, faded or comic. The camera effects run on your Mac; nothing is uploaded unless you copy a link. The video is saved as MP4 in `Movies/Memento`; drag its thumbnail straight into Slack or Telegram, or copy a link to it.
+
+**Cloud links**
+
+The link button in the editor and on a video's thumbnail uploads the capture or the video to your own Dropbox or Google Drive and copies a link to it. Pick a **short link**, whose file Memento deletes after an hour, a day or 7 days while it runs, or a **long link** that stays. Links can open for anyone who has them, or only for your organization (a Google Workspace account or a Dropbox team plan). Memento has no server and ships no keys: each person creates their own app once and pastes its keys in **Cloud Links…** in the menu, where the same steps are written out. The keys stay in the Keychain on your Mac.
+
+- **Dropbox.** In the [App Console](https://www.dropbox.com/developers/apps) create an app with Scoped access and App folder. On Permissions tick `files.content.write`, `sharing.read` and `sharing.write` and press Submit; on Settings add the redirect URI `http://localhost:53135/memento`. Paste the App key and press Connect. Files go to `Apps/<your app name>`.
+- **Google Drive.** In [Google Cloud Console](https://console.cloud.google.com/) create a project and enable the Google Drive API. In Google Auth Platform set up the consent screen for External users and add yourself as a test user, then under Clients create an OAuth client of the Desktop app type. Paste its Client ID and Client secret and press Connect. Files go to a `Memento` folder in My Drive; Memento sees only the files it made. While the client is in Testing, Google asks to connect again after 7 days.
 
 ## Build from source
 
@@ -93,11 +100,12 @@ Written in Swift with AppKit, ScreenCaptureKit, Vision, Core Image and AVFoundat
 | `Sources/App` | The entry point, the menu bar app and its menus, global hotkeys |
 | `Sources/Capture` | Area, window and screen capture; picking an area; scrolling capture and the stitcher |
 | `Sources/Editor` | The editor window and toolbar, the canvas (split by drawing, geometry, mouse, keys, text and output), marks and the background panel |
-| `Sources/Recording` | Screen recording, its control panel, the camera bubble, camera and microphone choice, background blur and replacement |
-| `Sources/History` | Recent captures and the thumbnails left in the corner after a capture |
+| `Sources/Recording` | Screen recording, its control panel, the camera bubble, camera and microphone choice, background, face effects and colour looks |
+| `Sources/History` | Recent captures and the thumbnail left in the corner after a recording |
 | `Sources/Recognition` | Text recognition, QR codes and hiding private text |
 | `Sources/Share` | Pinned pictures and the Share menu |
-| `Sources/Common` | Translations, clipboard, files, toasts and small AppKit helpers |
+| `Sources/Cloud` | Signing in to Dropbox and Google Drive, uploads, links and the Cloud Links window |
+| `Sources/Common` | Translations, clipboard, files, Keychain, toasts and small AppKit helpers |
 
 The pictures in `docs/` show mabab, a made-up smart home service connected to Home Assistant; every name, address, token and phone number on it is fake.
 

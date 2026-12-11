@@ -17,17 +17,20 @@ extension Recorder {
         status.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
 
         let devices = CapsuleButton(title: "", symbol: "chevron.down", fill: NSColor.white.withAlphaComponent(0.14), target: self, action: #selector(devicesTapped(_:)))
-        devices.toolTip = tr("Camera, microphone and background")
+        devices.toolTip = tr("Camera and microphone")
         devices.setAccessibilityLabel(devices.toolTip)
         devicesButton = devices
+        let effects = CapsuleButton(title: tr("Effects"), symbol: "wand.and.stars", fill: NSColor.white.withAlphaComponent(0.14), target: self, action: #selector(effectsTapped(_:)))
+        effects.toolTip = tr("Background, face stickers and colour for the camera")
+        effectsButton = effects
         let cancel = CapsuleButton(title: tr("Cancel"), symbol: nil, fill: NSColor.white.withAlphaComponent(0.14), target: self, action: #selector(cancelTapped))
         let start = CapsuleButton(title: tr("Start Recording"), symbol: "record.circle", fill: .systemRed, target: self, action: #selector(startTapped))
         start.keyEquivalent = "\r"
         let spacer = NSView()
         spacer.setContentHuggingPriority(.defaultLow, for: .horizontal)
-        setupRow = NSStackView(views: [cameraToggle, microphoneToggle, soundToggle, devices, status, spacer, cancel, start])
+        setupRow = NSStackView(views: [cameraToggle, microphoneToggle, soundToggle, devices, effects, status, spacer, cancel, start])
         setupRow.setCustomSpacing(4, after: soundToggle)
-        setupRow.setCustomSpacing(16, after: devices)
+        setupRow.setCustomSpacing(16, after: effects)
 
         let dot = NSImageView(image: symbol("record.circle.fill", "Recording", size: 17))
         dot.contentTintColor = .systemRed
@@ -109,8 +112,15 @@ extension Recorder {
                 item.state = device.uniqueID == current?.uniqueID ? .on : .off
             }
         }
-        menu.addItem(.separator())
+        menu.popUp(positioning: nil, at: NSPoint(x: 0, y: sender.bounds.height + 6), in: sender)
+    }
+
+    @objc private func effectsTapped(_ sender: NSButton) {
+        guard phase == .setup else { return }
+        let menu = NSMenu()
         addBackgrounds(to: menu)
+        menu.addItem(.separator())
+        addEffects(to: menu)
         menu.popUp(positioning: nil, at: NSPoint(x: 0, y: sender.bounds.height + 6), in: sender)
     }
 
@@ -144,6 +154,59 @@ extension Recorder {
         if case .picture = current { item.state = .on }
     }
 
+    /// Face stickers or a hidden face, and a colour look, each in its own submenu.
+    private func addEffects(to menu: NSMenu) {
+        menu.addItem(.sectionHeader(title: tr("Effects")))
+        let faces = NSMenu()
+        for face in FaceEffect.allCases {
+            if face == .blur || face == .sunglasses {
+                faces.addItem(.separator())
+            }
+            let item = faces.addItem(withTitle: tr(face.title), action: #selector(faceChosen(_:)), keyEquivalent: "")
+            item.target = self
+            item.representedObject = face.rawValue
+            item.state = face == FaceEffect.current ? .on : .off
+        }
+        let face = menu.addItem(withTitle: tr("Face"), action: nil, keyEquivalent: "")
+        face.submenu = faces
+        face.state = FaceEffect.current == .none ? .off : .on
+
+        let colours = NSMenu()
+        for filter in CameraFilter.allCases {
+            if filter == .mono {
+                colours.addItem(.separator())
+            }
+            let item = colours.addItem(withTitle: tr(filter.title), action: #selector(filterChosen(_:)), keyEquivalent: "")
+            item.target = self
+            item.representedObject = filter.rawValue
+            item.state = filter == CameraFilter.current ? .on : .off
+        }
+        let colour = menu.addItem(withTitle: tr("Colour"), action: nil, keyEquivalent: "")
+        colour.submenu = colours
+        colour.state = CameraFilter.current == .none ? .off : .on
+    }
+
+    @objc private func faceChosen(_ sender: NSMenuItem) {
+        guard phase == .setup, let face = (sender.representedObject as? String).flatMap(FaceEffect.init) else { return }
+        FaceEffect.current = face
+        effectsChanged()
+    }
+
+    @objc private func filterChosen(_ sender: NSMenuItem) {
+        guard phase == .setup, let filter = (sender.representedObject as? String).flatMap(CameraFilter.init) else { return }
+        CameraFilter.current = filter
+        effectsChanged()
+    }
+
+    /// Shows the change in the bubble, turning the camera on if it was off.
+    private func effectsChanged() {
+        camera?.refreshEffects()
+        if !cameraToggle.isOn {
+            cameraToggle.isOn = true
+            sourcesChanged()
+        }
+    }
+
     private func swatch(_ index: Int) -> NSImage {
         let colors = Backdrop.gradients[index]
         return NSImage(size: NSSize(width: 16, height: 16), flipped: false) { rect in
@@ -170,11 +233,7 @@ extension Recorder {
 
     private func useBackground(_ background: CameraBackground) {
         CameraBackground.current = background
-        camera?.background = background
-        if !cameraToggle.isOn {
-            cameraToggle.isOn = true
-            sourcesChanged()
-        }
+        effectsChanged()
     }
 
     @objc private func deviceChosen(_ sender: NSMenuItem) {
@@ -235,6 +294,7 @@ extension Recorder {
             toggle.isEnabled = false
         }
         devicesButton?.isEnabled = false
+        effectsButton?.isEnabled = false
         let go = { [weak self] in
             self?.countdown(3)
         }

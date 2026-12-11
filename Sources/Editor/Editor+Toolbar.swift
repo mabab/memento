@@ -4,7 +4,7 @@ extension Editor {
     // MARK: Toolbar
 
     func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
-        [.tools, .colors, .style, .undo, .flexibleSpace, .combine, .backdrop, .redact, .recognize, .pin, .save, .share, .copy]
+        [.tools, .colors, .style, .undo, .flexibleSpace, .combine, .backdrop, .redact, .recognize, .pin, .save, .link, .share, .copy]
     }
 
     func toolbarAllowedItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
@@ -19,7 +19,7 @@ extension Editor {
         let item = makeItem(itemIdentifier)
         // A narrow window hides the rarely used buttons first; Save, Copy and Share always stay.
         switch itemIdentifier {
-        case .save, .copy, .share:
+        case .save, .copy, .share, .link:
             item?.visibilityPriority = .user
         case .tools, .colors, .undo:
             item?.visibilityPriority = .high
@@ -47,6 +47,8 @@ extension Editor {
             menu.add("Paste Below (⌘V)", "doc.on.clipboard", #selector(pasteBelow), target: self)
             menu.add("Paste on the Right", "doc.on.clipboard", #selector(pasteRight), target: self)
             return menuItem(itemIdentifier, "rectangle.stack.badge.plus", "Combine with another screenshot. You can also drop a picture onto this one", menu)
+        case .link:
+            return menuItem(itemIdentifier, "link", "Upload to Dropbox or Google Drive and copy a link", CloudLinks.menu(target: self, action: #selector(copyLink(_:))))
         case .recognize:
             let menu = NSMenu()
             menu.add("Copy Text", "text.viewfinder", #selector(recognize), target: self)

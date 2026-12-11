@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: Camera background
-The camera bubble SHALL be able to show the room behind the person as it is, blurred, or replaced with one of the app's gradients or a picture the user picks. The choice SHALL be made in the recording menu before the recording starts, SHALL turn the camera on, SHALL be remembered between recordings, and the frames SHALL be processed on the Mac only.
+The camera bubble SHALL be able to show the room behind the person as it is, blurred, or replaced with one of the app's gradients or a picture the user picks. The choice SHALL be made with the Effects button on the recording panel before the recording starts, SHALL turn the camera on, SHALL be remembered between recordings, and the frames SHALL be processed on the Mac only.
 
 #### Scenario: Blurred background
 - **WHEN** the user picks Background, then Blur, and starts a recording

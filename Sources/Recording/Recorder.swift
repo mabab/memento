@@ -31,6 +31,7 @@ final class Recorder: NSObject, SCStreamDelegate, SCStreamOutput, SCRecordingOut
     let microphoneToggle = SourceToggle(on: "mic.fill", off: "mic.slash.fill", tip: "Microphone")
     let soundToggle = SourceToggle(on: "speaker.wave.2.fill", off: "speaker.slash.fill", tip: "System sound")
     var devicesButton: NSButton?
+    var effectsButton: NSButton?
     let status = NSTextField(labelWithString: "")
     let timeLabel = NSTextField(labelWithString: "0:00")
     var setupRow = NSStackView()

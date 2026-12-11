@@ -2,31 +2,31 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-    <key>CFBundleIdentifier</key>
-    <string>local.memento.screenshot</string>
-    <key>CFBundleName</key>
-    <string>Memento</string>
-    <key>CFBundleDisplayName</key>
-    <string>Memento</string>
-    <key>CFBundleIconFile</key>
-    <string>AppIcon</string>
-    <key>CFBundleExecutable</key>
-    <string>Memento</string>
-    <key>CFBundlePackageType</key>
-    <string>APPL</string>
-    <key>CFBundleShortVersionString</key>
-    <string>1.3</string>
-    <key>CFBundleVersion</key>
-    <string>4</string>
-    <key>LSMinimumSystemVersion</key>
-    <string>26.0</string>
-    <key>LSUIElement</key>
-    <true/>
-    <key>NSCameraUsageDescription</key>
-    <string>Memento shows your camera in a bubble while you record the screen. Memento показує вашу камеру в кружечку під час запису екрана.</string>
-    <key>NSMicrophoneUsageDescription</key>
-    <string>Memento records your voice with the screen. Memento записує ваш голос разом з екраном.</string>
-    <key>NSHighResolutionCapable</key>
-    <true/>
+	<key>CFBundleDisplayName</key>
+	<string>Memento</string>
+	<key>CFBundleExecutable</key>
+	<string>Memento</string>
+	<key>CFBundleIconFile</key>
+	<string>AppIcon</string>
+	<key>CFBundleIdentifier</key>
+	<string>local.memento.screenshot</string>
+	<key>CFBundleName</key>
+	<string>Memento</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>CFBundleShortVersionString</key>
+	<string>1.4</string>
+	<key>CFBundleVersion</key>
+	<string>5</string>
+	<key>LSMinimumSystemVersion</key>
+	<string>26.0</string>
+	<key>LSUIElement</key>
+	<true/>
+	<key>NSCameraUsageDescription</key>
+	<string>Memento shows your camera in a bubble while you record the screen. Memento показує вашу камеру в кружечку під час запису екрана.</string>
+	<key>NSHighResolutionCapable</key>
+	<true/>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Memento records your voice with the screen. Memento записує ваш голос разом з екраном.</string>
 </dict>
 </plist>

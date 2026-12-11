@@ -26,6 +26,7 @@ final class QuickCard: NSView, NSDraggingSource, NSSharingServicePickerDelegate 
     private var downEvent: NSEvent?
     private var hideWork: DispatchWorkItem?
     private var closed = false
+    private var menuOpen = false
 
     private var isVideo: Bool {
         if case .video = content { return true }
@@ -50,6 +51,7 @@ final class QuickCard: NSView, NSDraggingSource, NSSharingServicePickerDelegate 
                 barButton("square.and.arrow.down", "Save to Pictures/Memento", #selector(saveImage)),
                 barButton("pin", "Pin on top", #selector(pinImage)),
                 barButton("square.and.arrow.up", "Share", #selector(shareContent(_:))),
+                barButton("link", "Copy a link", #selector(chooseLink(_:))),
                 barButton("pencil.tip", "Edit", #selector(open)),
             ]
         case .video:
@@ -57,6 +59,7 @@ final class QuickCard: NSView, NSDraggingSource, NSSharingServicePickerDelegate 
                 barButton("doc.on.doc", "Copy the video file", #selector(copyContent)),
                 barButton("folder", "Show in Finder", #selector(showInFinder)),
                 barButton("square.and.arrow.up", "Share", #selector(shareContent(_:))),
+                barButton("link", "Copy a link", #selector(chooseLink(_:))),
                 barButton("trash", "Move to Trash", #selector(trashVideo)),
             ]
         }
@@ -141,6 +144,11 @@ final class QuickCard: NSView, NSDraggingSource, NSSharingServicePickerDelegate 
     }
 
     override func mouseExited(with event: NSEvent) {
+        guard !menuOpen else { return }
+        fadeOut()
+    }
+
+    private func fadeOut() {
         bar.animator().alphaValue = 0
         closeBadge.animator().alphaValue = 0
         scheduleHide(after: isVideo ? 10 : 5)
@@ -215,6 +223,25 @@ final class QuickCard: NSView, NSDraggingSource, NSSharingServicePickerDelegate 
             Clipboard.copyFile(url)
             Toast.show("Video copied: paste it into Slack or Telegram", symbol: "film")
         }
+        dismiss()
+    }
+
+    /// The card stays while the menu is open, and hides as usual after it closes.
+    @objc private func chooseLink(_ sender: NSButton) {
+        hideWork?.cancel()
+        menuOpen = true
+        let menu = CloudLinks.menu(target: self, action: #selector(copyLink(_:)))
+        menu.popUp(positioning: nil, at: NSPoint(x: 0, y: sender.bounds.height + 4), in: sender)
+        menuOpen = false
+        let pointer = convert(window?.mouseLocationOutsideOfEventStream ?? .zero, from: nil)
+        if !closed, !bounds.contains(pointer) {
+            fadeOut()
+        }
+    }
+
+    @objc private func copyLink(_ sender: NSMenuItem) {
+        guard let file = file() else { return }
+        CloudLinks.copyLink(for: file, kind: CloudLinks.kind(of: sender))
         dismiss()
     }
 

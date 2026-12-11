@@ -17,11 +17,15 @@ The app SHALL capture an area (⇧⌘2, Space switches to picking a window), a w
 - **THEN** nothing is captured and nothing is copied
 
 ### Requirement: Delivery of a capture
-Every still capture SHALL be copied to the clipboard as an image, added to the capture history and shown as a thumbnail card.
+Every still capture SHALL be copied to the clipboard as an image, added to the capture history and opened in the editor.
 
 #### Scenario: After a capture
 - **WHEN** a capture finishes
-- **THEN** the clipboard holds the picture, the history holds a new entry and a thumbnail card appears in the bottom-left corner of the screen
+- **THEN** the clipboard holds the picture, the history holds a new entry and the editor opens with the picture
+
+#### Scenario: Nothing to mark
+- **WHEN** the editor opens after a capture and the user presses Esc
+- **THEN** the editor closes and the picture stays on the clipboard
 
 ### Requirement: Capture with a timer
 The menu SHALL offer captures after a 3, 5 or 10 second countdown that is shown on screen.

@@ -21,15 +21,10 @@ final class CameraBubble {
     private let session = AVCaptureSession()
     private let view: BubbleView
     private let preview: AVCaptureVideoPreviewLayer
-    /// Frames with the background changed; the plain preview shows when the background is left as it is.
+    /// Frames with effects; the plain preview shows when none is chosen.
     private let effectLayer = CALayer()
     private let sink = FrameSink()
-    var background: CameraBackground = .original {
-        didSet {
-            guard background != oldValue else { return }
-            applyBackground()
-        }
-    }
+    private var effectsOn = false
     private var sizeIndex = 1
     private static let sizes: [CGFloat] = [150, 220, 320]
 
@@ -97,7 +92,7 @@ final class CameraBubble {
             self?.cycleSize()
         }
         sink.onFrame = { [weak self] image in
-            guard let self, self.background != .original else { return }
+            guard let self, self.effectsOn else { return }
             CATransaction.begin()
             CATransaction.setDisableActions(true)
             self.effectLayer.contents = image
@@ -105,13 +100,14 @@ final class CameraBubble {
             self.preview.isHidden = true
             CATransaction.commit()
         }
-        background = CameraBackground.current
-        applyBackground()
+        refreshEffects()
     }
 
-    /// The plain preview stays until the first changed frame is ready, so switching never flashes black.
-    private func applyBackground() {
-        let effect = BackgroundEffect(background)
+    /// Applies the background, colour and face effect chosen in the menu. The plain preview stays until the
+    /// first changed frame is ready, so switching never flashes black.
+    func refreshEffects() {
+        let effect = CameraEffect(background: .current, filter: .current, face: .current)
+        effectsOn = effect != nil
         sink.use(effect)
         if effect == nil {
             preview.isHidden = false
