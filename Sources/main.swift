@@ -208,9 +208,11 @@ enum Localization {
         "Select and move (V)": "Вибрати й перемістити (V)",
         "Arrow (A)": "Стрілка (A)",
         "Box (R)": "Рамка (R)",
+        "Box with a comment (R): type right after drawing, double-click to edit": "Рамка з коментарем (R): пишіть одразу після малювання, подвійний клік — змінити",
+        "Comment…": "Коментар…",
         "Text (T). Double-click a text to edit it": "Текст (T). Подвійний клік по тексту відкриває його для правки",
         "Highlighter (H): a stroke along a line of text fits the line": "Маркер (H): проведіть уздовж рядка, і смуга стане по його висоті",
-        "Numbered steps (N): click to place 1, 2, 3…": "Нумеровані кроки (N): кожен клік ставить 1, 2, 3…",
+        "Numbered steps (N): click to place 1, 2, 3…, then type a caption if you like": "Нумеровані кроки (N): кожен клік ставить 1, 2, 3…, одразу можна підписати",
         "Spotlight (S): dims everything else": "Підсвітка (S): затемнює все інше",
         "Blur (B)": "Розмиття (B)",
         "Crop (C)": "Обрізати (C)",
@@ -280,6 +282,10 @@ enum Localization {
         "Microphone": "Мікрофон",
         "System sound": "Звук системи",
         "Start Recording": "Почати запис",
+        "Choose camera and microphone": "Вибрати камеру й мікрофон",
+        "None found": "Не знайдено",
+        "%@: on": "%@: увімкнено",
+        "%@: off": "%@: вимкнено",
         "Stop": "Стоп",
         "Recording": "Запис",
         "Discard the recording": "Скасувати й видалити запис",
@@ -363,11 +369,16 @@ enum Storage {
         }
     }
 
+    private static var shareFolder: URL {
+        FileManager.default.temporaryDirectory.appendingPathComponent("Memento", isDirectory: true)
+    }
+
     /// A PNG in the temporary folder, for the Share menu: apps take a file more readily than raw image data.
-    static func shareFile(_ image: NSImage) -> URL? {
+    /// Each editor writes into its own folder, and every other call into a new one, so no share overwrites another.
+    static func shareFile(_ image: NSImage, in subfolder: String = UUID().uuidString) -> URL? {
         let formatter = DateFormatter()
         formatter.dateFormat = "yyyy-MM-dd 'at' HH.mm.ss"
-        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("Memento", isDirectory: true)
+        let folder = shareFolder.appendingPathComponent(subfolder, isDirectory: true)
         let url = folder.appendingPathComponent("Memento \(formatter.string(from: Date())).png")
         do {
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -377,6 +388,11 @@ enum Storage {
         } catch {
             return nil
         }
+    }
+
+    /// Files left for the Share menu by an earlier run. The current run's stay: a share may still be reading one.
+    static func clearShareFiles() {
+        try? FileManager.default.removeItem(at: shareFolder)
     }
 
     static func saveWithToast(_ image: NSImage) {
@@ -1755,6 +1771,8 @@ final class Canvas: NSView, NSTextFieldDelegate {
     private var drag: Drag = .none
     private var dragRemembered = false
     private var pendingText: CGPoint?
+    /// A step just placed: its caption field opens once the click is over.
+    private var pendingCaption: Int?
     private var spaceHeld = false
 
     // The text being typed or edited.
@@ -1762,6 +1780,9 @@ final class Canvas: NSView, NSTextFieldDelegate {
     private var fieldSize: CGFloat = 1
     private var fieldStyle: TextStyle = .plain
     private var fieldIsEdit = false
+    /// The box or step whose comment the field is editing; nil for a text mark.
+    private var fieldBox: Int?
+    private var fieldOldText = ""
 
     private let lineWidth: CGFloat = 4
 
@@ -1970,6 +1991,9 @@ final class Canvas: NSView, NSTextFieldDelegate {
             path.lineWidth = lineWidth * mark.size
             mark.color.setStroke()
             path.stroke()
+            if !mark.text.isEmpty {
+                paintComment(mark)
+            }
         case .highlight:
             guard let context = NSGraphicsContext.current?.cgContext else { return }
             context.saveGState()
@@ -1982,6 +2006,9 @@ final class Canvas: NSView, NSTextFieldDelegate {
             context.restoreGState()
         case .counter:
             paintCounter(mark, number: number)
+            if !mark.text.isEmpty {
+                paintComment(mark)
+            }
         case .blur:
             if mark.style == .box {
                 NSColor(white: 0.12, alpha: 1).setFill()
@@ -2199,13 +2226,57 @@ final class Canvas: NSView, NSTextFieldDelegate {
         return mark.style == .box ? rect.insetBy(dx: -8 * mark.size, dy: -3 * mark.size) : rect
     }
 
+    private func commentFont(_ size: CGFloat) -> NSFont {
+        NSFont.systemFont(ofSize: 15 * size, weight: .semibold)
+    }
+
+    /// The plate with a box's comment: on the box's top-left corner, below the box when there is no room above,
+    /// inside it when there is none below either.
+    private func commentRect(_ mark: Mark, text: String? = nil) -> NSRect {
+        let label = ((text ?? mark.text) as NSString).size(withAttributes: [.font: commentFont(mark.size)])
+        let size = NSSize(width: ceil(label.width) + 16 * mark.size, height: ceil(label.height) + 6 * mark.size)
+        if mark.tool == .counter {
+            // A step's caption sits to the right of its circle, or to the left at the picture's edge.
+            let circle = counterRect(mark)
+            var x = circle.maxX + 4 * mark.size
+            let left = circle.minX - 4 * mark.size - size.width
+            if x + size.width > crop.maxX, left >= crop.minX {
+                x = left
+            }
+            return NSRect(x: x, y: circle.midY - size.height / 2, width: size.width, height: size.height)
+        }
+        let r = rect(of: mark)
+        let edge = lineWidth * mark.size / 2
+        var origin = NSPoint(x: r.minX - edge, y: r.maxY + edge)
+        if origin.y + size.height > crop.maxY {
+            origin.y = r.minY - edge - size.height
+            if origin.y < crop.minY {
+                origin.y = r.maxY - edge - size.height
+            }
+        }
+        origin.x = max(crop.minX, min(origin.x, crop.maxX - size.width))
+        return NSRect(origin: origin, size: size)
+    }
+
+    private func paintComment(_ mark: Mark) {
+        let plate = commentRect(mark)
+        mark.color.setFill()
+        NSBezierPath(roundedRect: plate, xRadius: 4 * mark.size, yRadius: 4 * mark.size).fill()
+        let attributes: [NSAttributedString.Key: Any] = [.font: commentFont(mark.size), .foregroundColor: contrast(to: mark.color)]
+        (mark.text as NSString).draw(at: NSPoint(x: plate.minX + 8 * mark.size, y: plate.minY + 3 * mark.size), withAttributes: attributes)
+    }
+
     private func bounds(of mark: Mark) -> NSRect {
         switch mark.tool {
         case .text:
             return textBounds(mark)
+        case .rect where !mark.text.isEmpty:
+            return rect(of: mark).union(commentRect(mark))
         case .arrow:
             let pad = lineWidth * mark.size
             return rect(of: mark).insetBy(dx: -pad, dy: -pad)
+        case .counter where !mark.text.isEmpty:
+            return counterRect(mark).union(commentRect(mark))
         case .counter:
             return counterRect(mark)
         case .measure:
@@ -2254,12 +2325,15 @@ final class Canvas: NSView, NSTextFieldDelegate {
             switch mark.tool {
             case .arrow:
                 if distance(p, toSegment: mark.start, mark.end) <= max(tolerance, lineWidth * mark.size) { return index }
-            case .rect, .blur, .highlight, .spotlight:
+            case .rect:
+                if edge(rect(of: mark)) || (!mark.text.isEmpty && commentRect(mark).contains(p)) { return index }
+            case .blur, .highlight, .spotlight:
                 if edge(rect(of: mark)) { return index }
             case .text:
                 if textBounds(mark).insetBy(dx: -4, dy: -4).contains(p) { return index }
             case .counter:
                 if counterRect(mark).insetBy(dx: -tolerance / 2, dy: -tolerance / 2).contains(p) { return index }
+                if !mark.text.isEmpty, commentRect(mark).contains(p) { return index }
             case .measure:
                 let r = rect(of: mark)
                 let onLine = (r.width < 0.5 || r.height < 0.5)
@@ -2354,6 +2428,12 @@ final class Canvas: NSView, NSTextFieldDelegate {
     }
 
     @objc func undo(_ sender: Any?) {
+        // An open field goes first. The field that opened by itself on a box or step just placed takes the mark with it.
+        if field != nil {
+            let placed = fieldBox != nil && !fieldIsEdit
+            discardText()
+            guard placed else { return }
+        }
         guard let last = history.popLast() else { return }
         selected = nil
         marks = last.marks
@@ -2421,6 +2501,13 @@ final class Canvas: NSView, NSTextFieldDelegate {
                 editText(at: index)
                 return
             }
+            if mark.tool == .rect || mark.tool == .counter, event.clickCount >= 2 {
+                let box = index
+                DispatchQueue.main.async { [weak self] in
+                    self?.beginComment(for: box, editing: true)
+                }
+                return
+            }
             selected = index
             drag = .move(from: p, original: mark)
             editor?.reflect(mark)
@@ -2437,6 +2524,7 @@ final class Canvas: NSView, NSTextFieldDelegate {
         case .counter:
             remember()
             marks.append(Mark(tool: .counter, start: p, end: p, color: color, size: markSize))
+            pendingCaption = marks.count - 1
         default:
             draft = Mark(tool: tool, start: p, end: p, color: color, size: markSize)
             drag = .draw
@@ -2505,6 +2593,13 @@ final class Canvas: NSView, NSTextFieldDelegate {
             board?.endPan()
             return
         }
+        if let step = pendingCaption {
+            pendingCaption = nil
+            DispatchQueue.main.async { [weak self] in
+                self?.beginComment(for: step, editing: false)
+            }
+            return
+        }
         // The field opens once the click is over, so activating the window cannot take its focus.
         if let p = pendingText {
             pendingText = nil
@@ -2523,6 +2618,12 @@ final class Canvas: NSView, NSTextFieldDelegate {
         if hypot(raw.end.x - raw.start.x, raw.end.y - raw.start.y) > 4 / magnification {
             remember()
             marks.append(made)
+            if made.tool == .rect {
+                let box = marks.count - 1
+                DispatchQueue.main.async { [weak self] in
+                    self?.beginComment(for: box, editing: false)
+                }
+            }
         }
         needsDisplay = true
     }
@@ -2551,25 +2652,41 @@ final class Canvas: NSView, NSTextFieldDelegate {
 
     func apply(color newColor: NSColor) {
         color = newColor
-        if let selected, marks.indices.contains(selected) {
-            remember()
-            marks[selected].color = newColor
-            needsDisplay = true
+        keepingComment {
+            if let selected, marks.indices.contains(selected) {
+                remember()
+                marks[selected].color = newColor
+                needsDisplay = true
+            }
         }
-        if let input = field {
+        if fieldBox == nil, let input = field {
             input.textColor = newColor
         }
     }
 
     func scale(by factor: CGFloat) {
         if let selected, marks.indices.contains(selected) {
-            remember()
-            marks[selected].size = min(max(marks[selected].size * factor, 0.3), 60)
-            needsDisplay = true
+            keepingComment {
+                remember()
+                marks[selected].size = min(max(marks[selected].size * factor, 0.3), 60)
+                needsDisplay = true
+            }
             return
         }
         styleScale = min(max(styleScale * factor, 0.4), 5)
         Toast.show(tr("Size %d%%", Int((styleScale * 100).rounded())), symbol: "textformat.size")
+    }
+
+    /// A change from the toolbar while a comment is typed: the comment goes into the undo step as typed so far,
+    /// and its field opens again over the changed mark.
+    private func keepingComment(_ change: () -> Void) {
+        guard let box = fieldBox else {
+            change()
+            return
+        }
+        commitText()
+        change()
+        beginComment(for: box, editing: false)
     }
 
     func apply(textStyle style: TextStyle) {
@@ -2777,6 +2894,18 @@ final class Canvas: NSView, NSTextFieldDelegate {
 
     private func fitField() {
         guard let input = field else { return }
+        if let box = fieldBox, marks.indices.contains(box) {
+            let shown = input.stringValue.isEmpty ? tr("Comment…") : input.stringValue
+            let plate = commentRect(marks[box], text: shown)
+            let room = 8 * fieldSize
+            var frame = NSRect(x: plate.minX + offset.x, y: plate.minY + offset.y, width: plate.width + room, height: plate.height)
+            // Left of a step's circle the room for the cursor grows to the left, off the circle.
+            if marks[box].tool == .counter, plate.maxX <= counterRect(marks[box]).minX {
+                frame.origin.x -= room
+            }
+            input.frame = frame
+            return
+        }
         let text = input.stringValue.isEmpty ? tr("Type…") : input.stringValue
         let size = (text as NSString).size(withAttributes: [.font: textFont(fieldSize)])
         input.setFrameSize(NSSize(width: ceil(size.width) + 24, height: ceil(size.height) + 4))
@@ -2797,26 +2926,104 @@ final class Canvas: NSView, NSTextFieldDelegate {
         commitText()
     }
 
+    /// A comment field that opened by itself after drawing, with nothing typed yet: Return, Esc and ⌘C keep
+    /// their usual meaning.
+    private var fieldIsUntouched: Bool {
+        fieldBox != nil && !fieldIsEdit && field?.stringValue.isEmpty == true
+    }
+
     func control(_ control: NSControl, textView: NSTextView, doCommandBy commandSelector: Selector) -> Bool {
+        let untouched = fieldIsUntouched
         if commandSelector == #selector(NSResponder.cancelOperation(_:)) {
             discardText()
+            if untouched {
+                selected = nil
+                cancelOperation(nil)
+            }
+            return true
+        }
+        if untouched, commandSelector == #selector(NSResponder.insertNewline(_:)) {
+            discardText()
+            editor?.copyAndClose()
             return true
         }
         return false
+    }
+
+    override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        let command = event.modifierFlags.intersection(.deviceIndependentFlagsMask) == .command
+        if fieldIsUntouched, command, event.keyCode == UInt16(kVK_ANSI_C) {
+            discardText()
+            editor?.copyImage()
+            return true
+        }
+        return super.performKeyEquivalent(with: event)
+    }
+
+    /// A comment typed onto a box's corner plate or next to a step, right after it is placed or on a double click.
+    private func beginComment(for index: Int, editing: Bool) {
+        commitText()
+        guard marks.indices.contains(index), [.rect, .counter].contains(marks[index].tool) else { return }
+        let mark = marks[index]
+        if editing {
+            remember()
+        }
+        fieldIsEdit = editing
+        fieldBox = index
+        fieldOldText = mark.text
+        fieldSize = mark.size
+        marks[index].text = ""
+        selected = index
+
+        let ink = contrast(to: mark.color)
+        let input = NSTextField(string: mark.text)
+        input.font = commentFont(mark.size)
+        input.textColor = ink
+        input.isBordered = false
+        input.isBezeled = false
+        input.drawsBackground = true
+        input.backgroundColor = mark.color
+        input.focusRingType = .none
+        input.placeholderAttributedString = NSAttributedString(
+            string: tr("Comment…"),
+            attributes: [.font: commentFont(mark.size), .foregroundColor: ink.withAlphaComponent(0.6)]
+        )
+        input.delegate = self
+        input.wantsLayer = true
+        input.layer?.cornerRadius = 4 * mark.size
+        input.layer?.masksToBounds = true
+        addSubview(input)
+        field = input
+        fitField()
+        focusField()
+        if editing {
+            (input.currentEditor() as? NSTextView)?.selectAll(nil)
+        } else {
+            (input.currentEditor() as? NSTextView)?.moveToEndOfDocument(nil)
+        }
+        needsDisplay = true
     }
 
     func commitText() {
         guard let input = field else { return }
         field = nil
         let text = input.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let box = fieldBox {
+            fieldBox = nil
+            input.removeFromSuperview()
+            if marks.indices.contains(box) {
+                marks[box].text = text
+            }
+            if fieldIsEdit, text == fieldOldText {
+                _ = history.popLast()
+            }
+            fieldIsEdit = false
+            window?.makeFirstResponder(self)
+            needsDisplay = true
+            return
+        }
         let textColor = input.textColor ?? color
-        // Where the field showed the text, so it stays put once drawn into the picture.
-        let title = input.cell?.titleRect(forBounds: input.bounds) ?? input.bounds
-        let lineHeight = NSLayoutManager().defaultLineHeight(for: textFont(fieldSize))
-        let origin = CGPoint(
-            x: input.frame.minX + title.minX - offset.x,
-            y: input.frame.maxY - title.minY - lineHeight - offset.y
-        )
+        let origin = typedOrigin(input)
         input.removeFromSuperview()
         if !text.isEmpty {
             if !fieldIsEdit {
@@ -2830,11 +3037,34 @@ final class Canvas: NSView, NSTextFieldDelegate {
         needsDisplay = true
     }
 
+    /// Where the field shows its text, in picture points, so the text stays put once drawn into the picture.
+    private func typedOrigin(_ input: NSTextField) -> CGPoint {
+        let title = input.cell?.titleRect(forBounds: input.bounds) ?? input.bounds
+        let lineHeight = NSLayoutManager().defaultLineHeight(for: textFont(fieldSize))
+        return CGPoint(
+            x: input.frame.minX + title.minX - offset.x,
+            y: input.frame.maxY - title.minY - lineHeight - offset.y
+        )
+    }
+
     /// Esc while typing drops the change: a new text disappears, an edited one comes back as it was.
     private func discardText() {
         guard let input = field else { return }
         field = nil
         input.removeFromSuperview()
+        if let box = fieldBox {
+            fieldBox = nil
+            if marks.indices.contains(box) {
+                marks[box].text = fieldOldText
+            }
+            if fieldIsEdit {
+                _ = history.popLast()
+            }
+            fieldIsEdit = false
+            window?.makeFirstResponder(self)
+            needsDisplay = true
+            return
+        }
         if fieldIsEdit, let previous = history.popLast() {
             marks = previous.marks
         }
@@ -2845,8 +3075,35 @@ final class Canvas: NSView, NSTextFieldDelegate {
 
     // MARK: Output
 
+    var isTyping: Bool {
+        field != nil
+    }
+
+    var typedText: String? {
+        field?.stringValue
+    }
+
     func rendered() -> NSImage {
         commitText()
+        return drawn()
+    }
+
+    /// The picture with what is being typed drawn in, leaving the field open.
+    func preview() -> NSImage {
+        guard let input = field else { return drawn() }
+        let kept = marks
+        defer { marks = kept }
+        let text = input.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let box = fieldBox, marks.indices.contains(box) {
+            marks[box].text = text
+        } else if fieldBox == nil, !text.isEmpty {
+            let origin = typedOrigin(input)
+            marks.append(Mark(tool: .text, start: origin, end: origin, color: input.textColor ?? color, text: text, size: fieldSize, style: fieldStyle))
+        }
+        return drawn()
+    }
+
+    private func drawn() -> NSImage {
         let width = Int((bounds.width * pixelFactor).rounded())
         let height = Int((bounds.height * pixelFactor).rounded())
         guard width > 0, height > 0, let context = bitmapContext(width: width, height: height, space: image.cgImage?.colorSpace) else {
@@ -3020,14 +3277,16 @@ final class Editor: NSObject, NSToolbarDelegate, NSSharingServicePickerToolbarIt
         action: nil
     )
     private var backdropItem: NSToolbarItem?
+    private var shareCache: (key: Data, file: URL)?
+    private let shareFolder = UUID().uuidString
 
     private static let toolList: [(Tool, String, String)] = [
         (.select, "cursorarrow", "Select and move (V)"),
         (.arrow, "arrow.up.right", "Arrow (A)"),
-        (.rect, "rectangle", "Box (R)"),
+        (.rect, "rectangle", "Box with a comment (R): type right after drawing, double-click to edit"),
         (.text, "textformat", "Text (T). Double-click a text to edit it"),
         (.highlight, "highlighter", "Highlighter (H): a stroke along a line of text fits the line"),
-        (.counter, "1.circle", "Numbered steps (N): click to place 1, 2, 3…"),
+        (.counter, "1.circle", "Numbered steps (N): click to place 1, 2, 3…, then type a caption if you like"),
         (.spotlight, "flashlight.on.fill", "Spotlight (S): dims everything else"),
         (.blur, "square.grid.3x3.fill", "Blur (B)"),
         (.crop, "crop", "Crop (C)"),
@@ -3155,6 +3414,22 @@ final class Editor: NSObject, NSToolbarDelegate, NSSharingServicePickerToolbarIt
         itemForItemIdentifier itemIdentifier: NSToolbarItem.Identifier,
         willBeInsertedIntoToolbar flag: Bool
     ) -> NSToolbarItem? {
+        let item = makeItem(itemIdentifier)
+        // A narrow window hides the rarely used buttons first; Save, Copy and Share always stay.
+        switch itemIdentifier {
+        case .save, .copy, .share:
+            item?.visibilityPriority = .user
+        case .tools, .colors, .undo:
+            item?.visibilityPriority = .high
+        case .combine, .recognize, .pin, .style:
+            item?.visibilityPriority = .low
+        default:
+            break
+        }
+        return item
+    }
+
+    private func makeItem(_ itemIdentifier: NSToolbarItem.Identifier) -> NSToolbarItem? {
         switch itemIdentifier {
         case .share:
             let share = NSSharingServicePickerToolbarItem(itemIdentifier: itemIdentifier)
@@ -3239,8 +3514,21 @@ final class Editor: NSObject, NSToolbarDelegate, NSSharingServicePickerToolbarIt
         QuickShare.services(for: items, adding: proposedServices)
     }
 
+    /// AppKit asks for these each time it checks the toolbar, after almost every event. So the picture is drawn
+    /// and written only when it changed, and not after each key typed into a text or comment: the click on Share
+    /// draws what is typed so far, and the field stays open.
     func items(for pickerToolbarItem: NSSharingServicePickerToolbarItem) -> [Any] {
-        guard let file = Storage.shareFile(canvas.rendered()) else { return [] }
+        let key = ((try? JSONEncoder().encode(canvas.state)) ?? Data())
+            + Data(String(describing: ObjectIdentifier(canvas.image)).utf8)
+            + Data((canvas.typedText ?? "").utf8)
+        if let cache = shareCache, FileManager.default.fileExists(atPath: cache.file.path) {
+            let typing = canvas.isTyping && [.keyDown, .keyUp, .flagsChanged].contains(NSApp.currentEvent?.type)
+            if cache.key == key || typing {
+                return [cache.file]
+            }
+        }
+        guard let file = Storage.shareFile(canvas.preview(), in: shareFolder) else { return [] }
+        shareCache = (key, file)
         return [file]
     }
 
@@ -3262,6 +3550,7 @@ final class Editor: NSObject, NSToolbarDelegate, NSSharingServicePickerToolbarIt
 
     /// Writes the marks into the history, so the capture opens again as it was left.
     func saveHistory() {
+        canvas.commitText()
         guard let record, canvas.changed else { return }
         History.save(record, image: canvas.imageChanged ? canvas.image : nil, state: canvas.state, preview: canvas.rendered())
     }
@@ -4289,6 +4578,35 @@ final class BubbleView: NSView {
     }
 }
 
+/// The camera and microphone chosen for recordings, remembered between them. A device that is gone falls
+/// back to the system default.
+enum Devices {
+    static var cameras: [AVCaptureDevice] {
+        AVCaptureDevice.DiscoverySession(deviceTypes: [.builtInWideAngleCamera, .external, .continuityCamera], mediaType: .video, position: .unspecified).devices
+    }
+
+    static var microphones: [AVCaptureDevice] {
+        AVCaptureDevice.DiscoverySession(deviceTypes: [.microphone, .external], mediaType: .audio, position: .unspecified).devices
+    }
+
+    static var camera: AVCaptureDevice? {
+        chosen(from: cameras, key: "camera") ?? AVCaptureDevice.default(for: .video)
+    }
+
+    static var microphone: AVCaptureDevice? {
+        chosen(from: microphones, key: "microphone") ?? AVCaptureDevice.default(for: .audio)
+    }
+
+    static func choose(_ device: AVCaptureDevice) {
+        UserDefaults.standard.set(device.uniqueID, forKey: device.hasMediaType(.video) ? "camera" : "microphone")
+    }
+
+    private static func chosen(from devices: [AVCaptureDevice], key: String) -> AVCaptureDevice? {
+        guard let id = UserDefaults.standard.string(forKey: key) else { return nil }
+        return devices.first { $0.uniqueID == id }
+    }
+}
+
 /// Your camera in a round bubble over the screen. It is an ordinary window, so it is recorded with the screen.
 final class CameraBubble {
     let panel: NSPanel
@@ -4299,7 +4617,7 @@ final class CameraBubble {
 
     init?(near rect: NSRect) {
         guard
-            let device = AVCaptureDevice.default(for: .video),
+            let device = Devices.camera,
             let input = try? AVCaptureDeviceInput(device: device),
             session.canAddInput(input)
         else { return nil }
@@ -4374,6 +4692,92 @@ final class CameraBubble {
     }
 }
 
+/// A round switch for a recording source: white when on, dim and struck through when off.
+final class SourceToggle: NSButton {
+    private let onSymbol: String
+    private let offSymbol: String
+    private let tip: String
+
+    var isOn = true {
+        didSet { refresh() }
+    }
+
+    init(on: String, off: String, tip: String) {
+        onSymbol = on
+        offSymbol = off
+        self.tip = tip
+        super.init(frame: NSRect(x: 0, y: 0, width: 38, height: 38))
+        isBordered = false
+        title = ""
+        imagePosition = .imageOnly
+        wantsLayer = true
+        layer?.cornerRadius = 19
+        translatesAutoresizingMaskIntoConstraints = false
+        widthAnchor.constraint(equalToConstant: 38).isActive = true
+        heightAnchor.constraint(equalToConstant: 38).isActive = true
+        refresh()
+    }
+
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) is not supported")
+    }
+
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+
+    // The size set by constraints is the whole round shape.
+    override var alignmentRectInsets: NSEdgeInsets { NSEdgeInsetsZero }
+
+    override var isEnabled: Bool {
+        didSet { alphaValue = isEnabled ? 1 : 0.5 }
+    }
+
+    private func refresh() {
+        image = symbol(isOn ? onSymbol : offSymbol, tip, size: 15)
+        contentTintColor = isOn ? .black : NSColor.white.withAlphaComponent(0.75)
+        layer?.backgroundColor = (isOn ? NSColor.white : NSColor.white.withAlphaComponent(0.14)).cgColor
+        toolTip = tr(isOn ? "%@: on" : "%@: off", tr(tip))
+        setAccessibilityLabel(toolTip)
+    }
+}
+
+/// A filled capsule button for dark panels.
+final class CapsuleButton: NSButton {
+    init(title: String, symbol name: String?, fill: NSColor, target: AnyObject?, action: Selector) {
+        super.init(frame: .zero)
+        self.target = target
+        self.action = action
+        isBordered = false
+        wantsLayer = true
+        layer?.backgroundColor = fill.cgColor
+        layer?.cornerRadius = 18
+        contentTintColor = .white
+        if let name {
+            image = symbol(name, title.isEmpty ? name : title, size: 13)
+            imagePosition = title.isEmpty ? .imageOnly : .imageLeading
+            imageHugsTitle = true
+        }
+        attributedTitle = NSAttributedString(string: title.isEmpty ? "" : " " + title, attributes: [
+            .foregroundColor: NSColor.white,
+            .font: NSFont.systemFont(ofSize: 13, weight: .semibold),
+        ])
+        translatesAutoresizingMaskIntoConstraints = false
+        heightAnchor.constraint(equalToConstant: 36).isActive = true
+        widthAnchor.constraint(equalToConstant: max(36, ceil(intrinsicContentSize.width) + (title.isEmpty ? 0 : 30))).isActive = true
+    }
+
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) is not supported")
+    }
+
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+
+    override var alignmentRectInsets: NSEdgeInsets { NSEdgeInsetsZero }
+
+    override var isEnabled: Bool {
+        didSet { alphaValue = isEnabled ? 1 : 0.5 }
+    }
+}
+
 /// Records the screen or an area to an MP4, with the camera bubble, the microphone and the system sound.
 final class Recorder: NSObject, SCStreamDelegate, SCStreamOutput, SCRecordingOutputDelegate {
     private(set) static var current: Recorder?
@@ -4392,12 +4796,10 @@ final class Recorder: NSObject, SCStreamDelegate, SCStreamOutput, SCRecordingOut
     private var camera: CameraBubble?
     private let controls = NSPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
     private var border: NSPanel?
-    private let sources = NSSegmentedControl(
-        images: [symbol("video.fill", "Camera"), symbol("mic.fill", "Microphone"), symbol("speaker.wave.2.fill", "System sound")],
-        trackingMode: .selectAny,
-        target: nil,
-        action: nil
-    )
+    private let cameraToggle = SourceToggle(on: "video.fill", off: "video.slash.fill", tip: "Camera")
+    private let microphoneToggle = SourceToggle(on: "mic.fill", off: "mic.slash.fill", tip: "Microphone")
+    private let soundToggle = SourceToggle(on: "speaker.wave.2.fill", off: "speaker.slash.fill", tip: "System sound")
+    private var devicesButton: NSButton?
     private let status = NSTextField(labelWithString: "")
     private let timeLabel = NSTextField(labelWithString: "0:00")
     private var setupRow = NSStackView()
@@ -4473,56 +4875,60 @@ final class Recorder: NSObject, SCStreamDelegate, SCStreamOutput, SCRecordingOut
     // MARK: Controls
 
     private func buildControls() {
-        let tips = ["Camera", "Microphone", "System sound"]
-        for (index, tip) in tips.enumerated() {
-            sources.setToolTip(tr(tip), forSegment: index)
+        soundToggle.isOn = false
+        for toggle in [cameraToggle, microphoneToggle, soundToggle] {
+            toggle.target = self
+            toggle.action = #selector(sourceTapped(_:))
         }
-        sources.setSelected(true, forSegment: 0)
-        sources.setSelected(true, forSegment: 1)
-        sources.setSelected(false, forSegment: 2)
-        sources.segmentStyle = .separated
-        sources.target = self
-        sources.action = #selector(sourcesChanged)
 
         status.font = .systemFont(ofSize: 13, weight: .medium)
         status.textColor = .white
         status.lineBreakMode = .byTruncatingTail
+        status.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
 
-        let cancel = NSButton(title: tr("Cancel"), target: self, action: #selector(cancelTapped))
-        cancel.controlSize = .large
-        let start = NSButton(title: tr("Start Recording"), target: self, action: #selector(startTapped))
-        start.controlSize = .large
-        start.bezelColor = .systemRed
+        let devices = CapsuleButton(title: "", symbol: "chevron.down", fill: NSColor.white.withAlphaComponent(0.14), target: self, action: #selector(devicesTapped(_:)))
+        devices.toolTip = tr("Choose camera and microphone")
+        devices.setAccessibilityLabel(devices.toolTip)
+        devicesButton = devices
+        let cancel = CapsuleButton(title: tr("Cancel"), symbol: nil, fill: NSColor.white.withAlphaComponent(0.14), target: self, action: #selector(cancelTapped))
+        let start = CapsuleButton(title: tr("Start Recording"), symbol: "record.circle", fill: .systemRed, target: self, action: #selector(startTapped))
         start.keyEquivalent = "\r"
         let spacer = NSView()
         spacer.setContentHuggingPriority(.defaultLow, for: .horizontal)
-        setupRow = NSStackView(views: [sources, status, spacer, cancel, start])
+        setupRow = NSStackView(views: [cameraToggle, microphoneToggle, soundToggle, devices, status, spacer, cancel, start])
+        setupRow.setCustomSpacing(4, after: soundToggle)
+        setupRow.setCustomSpacing(16, after: devices)
 
         let dot = NSImageView(image: symbol("record.circle.fill", "Recording", size: 17))
         dot.contentTintColor = .systemRed
         timeLabel.font = .monospacedDigitSystemFont(ofSize: 15, weight: .semibold)
         timeLabel.textColor = .white
-        let discard = NSButton(image: symbol("trash", "Discard the recording"), target: self, action: #selector(discardTapped))
-        discard.controlSize = .large
+        let discard = CapsuleButton(title: "", symbol: "trash", fill: NSColor.white.withAlphaComponent(0.14), target: self, action: #selector(discardTapped))
         discard.toolTip = tr("Discard the recording")
-        let stop = NSButton(title: tr("Stop"), image: symbol("stop.fill", "Stop"), target: self, action: #selector(stopTapped))
-        stop.imagePosition = .imageLeading
-        stop.controlSize = .large
-        stop.bezelColor = .systemRed
+        discard.setAccessibilityLabel(discard.toolTip)
+        let stop = CapsuleButton(title: tr("Stop"), symbol: "stop.fill", fill: .systemRed, target: self, action: #selector(stopTapped))
         let gap = NSView()
         gap.setContentHuggingPriority(.defaultLow, for: .horizontal)
         recordingRow = NSStackView(views: [dot, timeLabel, gap, discard, stop])
         recordingRow.isHidden = true
 
-        let size = NSSize(width: 480, height: 56)
-        let background = HUD(frame: NSRect(origin: .zero, size: size), radius: 18)
+        // Room for the countdown text between the switches and the buttons.
+        let width = max(420, ceil(setupRow.fittingSize.width) + 24 + 110)
+        let size = NSSize(width: width, height: 60)
+        let background = HUD(frame: NSRect(origin: .zero, size: size), radius: 30)
         for row in [setupRow, recordingRow] {
-            row.spacing = 10
-            row.edgeInsets = NSEdgeInsets(top: 0, left: 14, bottom: 0, right: 10)
-            row.frame = background.bounds
-            row.autoresizingMask = [.width, .height]
+            row.orientation = .horizontal
+            row.alignment = .centerY
+            row.spacing = 8
+            row.translatesAutoresizingMaskIntoConstraints = false
             background.addSubview(row)
+            NSLayoutConstraint.activate([
+                row.leadingAnchor.constraint(equalTo: background.leadingAnchor, constant: 12),
+                row.trailingAnchor.constraint(equalTo: background.trailingAnchor, constant: -12),
+                row.centerYAnchor.constraint(equalTo: background.centerYAnchor),
+            ])
         }
+        recordingRow.edgeInsets = NSEdgeInsets(top: 0, left: 6, bottom: 0, right: 0)
 
         let visible = screen.visibleFrame
         var origin = NSPoint(x: visible.midX - size.width / 2, y: visible.minY + 28)
@@ -4551,9 +4957,56 @@ final class Recorder: NSObject, SCStreamDelegate, SCStreamOutput, SCRecordingOut
         sourcesChanged()
     }
 
+    @objc private func devicesTapped(_ sender: NSButton) {
+        guard phase == .setup else { return }
+        let menu = NSMenu()
+        for (title, devices, current) in [
+            (tr("Camera"), Devices.cameras, Devices.camera),
+            (tr("Microphone"), Devices.microphones, Devices.microphone),
+        ] {
+            if !menu.items.isEmpty {
+                menu.addItem(.separator())
+            }
+            menu.addItem(.sectionHeader(title: title))
+            if devices.isEmpty {
+                let none = menu.addItem(withTitle: tr("None found"), action: nil, keyEquivalent: "")
+                none.isEnabled = false
+            }
+            for device in devices {
+                let item = menu.addItem(withTitle: device.localizedName, action: #selector(deviceChosen(_:)), keyEquivalent: "")
+                item.target = self
+                item.representedObject = device
+                item.state = device.uniqueID == current?.uniqueID ? .on : .off
+            }
+        }
+        menu.popUp(positioning: nil, at: NSPoint(x: 0, y: sender.bounds.height + 6), in: sender)
+    }
+
+    @objc private func deviceChosen(_ sender: NSMenuItem) {
+        guard phase == .setup, let device = sender.representedObject as? AVCaptureDevice else { return }
+        let inUse = device.uniqueID == (device.hasMediaType(.video) ? Devices.camera : Devices.microphone)?.uniqueID
+        Devices.choose(device)
+        if device.hasMediaType(.video) {
+            // Show the new camera in the bubble straight away; the one in use keeps its bubble where it is.
+            if !inUse {
+                camera?.close()
+                camera = nil
+            }
+            cameraToggle.isOn = true
+        } else {
+            microphoneToggle.isOn = true
+        }
+        sourcesChanged()
+    }
+
+    @objc private func sourceTapped(_ sender: SourceToggle) {
+        sender.isOn.toggle()
+        sourcesChanged()
+    }
+
     @objc private func sourcesChanged() {
         guard phase == .setup else { return }
-        if sources.isSelected(forSegment: 0) {
+        if cameraToggle.isOn {
             showCamera()
         } else {
             camera?.close()
@@ -4567,12 +5020,12 @@ final class Recorder: NSObject, SCStreamDelegate, SCStreamOutput, SCRecordingOut
             guard let self, self.phase == .setup, self.camera == nil else { return }
             guard granted else {
                 Toast.show("Allow Camera for Memento in System Settings", symbol: "video.slash")
-                self.sources.setSelected(false, forSegment: 0)
+                self.cameraToggle.isOn = false
                 return
             }
             guard let bubble = CameraBubble(near: self.area ?? self.screen.visibleFrame) else {
                 Toast.show("No camera found", symbol: "video.slash")
-                self.sources.setSelected(false, forSegment: 0)
+                self.cameraToggle.isOn = false
                 return
             }
             self.camera = bubble
@@ -4583,18 +5036,21 @@ final class Recorder: NSObject, SCStreamDelegate, SCStreamOutput, SCRecordingOut
     @objc private func startTapped() {
         guard phase == .setup else { return }
         phase = .countdown
-        sources.isEnabled = false
+        for toggle in [cameraToggle, microphoneToggle, soundToggle] {
+            toggle.isEnabled = false
+        }
+        devicesButton?.isEnabled = false
         let go = { [weak self] in
             self?.countdown(3)
         }
-        guard sources.isSelected(forSegment: 1) else {
+        guard microphoneToggle.isOn else {
             go()
             return
         }
         Permission.request(.audio) { [weak self] granted in
             if !granted {
                 Toast.show("Allow Microphone for Memento in System Settings", symbol: "mic.slash")
-                self?.sources.setSelected(false, forSegment: 1)
+                self?.microphoneToggle.isOn = false
             }
             go()
         }
@@ -4666,9 +5122,9 @@ final class Recorder: NSObject, SCStreamDelegate, SCStreamOutput, SCRecordingOut
         config.minimumFrameInterval = CMTime(value: 1, timescale: 30)
         config.showsCursor = true
         config.showMouseClicks = true
-        config.capturesAudio = sources.isSelected(forSegment: 2)
+        config.capturesAudio = soundToggle.isOn
         config.excludesCurrentProcessAudio = true
-        let microphone = sources.isSelected(forSegment: 1) ? AVCaptureDevice.default(for: .audio) : nil
+        let microphone = microphoneToggle.isOn ? Devices.microphone : nil
         config.captureMicrophone = microphone != nil
         config.microphoneCaptureDeviceID = microphone?.uniqueID
 
@@ -4906,6 +5362,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var capturing = false
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        Storage.clearShareFiles()
         buildMainMenu()
 
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
